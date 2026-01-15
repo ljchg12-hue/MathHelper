@@ -1,0 +1,136 @@
+{
+  "app": {
+    "title": "Math Helper",
+    "subtitle": "Universal Calculator with Expression Parser"
+  },
+  "tabs": {
+    "calculator": "Calculator",
+    "formulas": "Formulas",
+    "concept": "Concepts",
+    "problems": "Problems",
+    "settings": "Settings"
+  },
+  "modes": {
+    "evaluate": "Evaluate",
+    "solve": "Solve",
+    "differentiate": "Differentiate",
+    "integrate": "Integrate",
+    "simplify": "Simplify",
+    "factor": "Factor",
+    "expand": "Expand",
+    "limit": "Limit",
+    "calculateAll": "Run All Modes"
+  },
+  "modeDescriptions": {
+    "evaluate": "Evaluate expression",
+    "solve": "Solve equation",
+    "differentiate": "Differentiate function",
+    "integrate": "Integrate function",
+    "simplify": "Simplify expression",
+    "factor": "Factorize",
+    "expand": "Expand expression",
+    "limit": "Calculate limit",
+    "calculateAll": "Execute input across all calculation modes and compare results"
+  },
+  "ui": {
+    "currentMode": "Current Mode",
+    "inputExpression": "Enter Expression",
+    "example": "Example",
+    "variable": "Variable",
+    "limitValue": "Limit Value",
+    "limitDirection": "Direction",
+    "both": "Both",
+    "left": "Left",
+    "right": "Right",
+    "hideKeyboard": "Hide Keyboard",
+    "showKeyboard": "Show Keyboard",
+    "calculate": "",
+    "calculating": "Calculating...",
+    "result": "Result",
+    "identity": "Identity",
+    "steps": "Solution Steps",
+    "noSolution": "No solution",
+    "allSolutions": "All {{variable}} values are solutions",
+    "shortcuts": "Shortcuts: Ctrl+1~8 (mode), Ctrl+Enter (calculate), Ctrl+K (keyboard)",
+    "shortcutHint": "Also use Ctrl+K",
+    "unifiedResults": "Unified Calculation Results",
+    "successCount": "Success",
+    "failureCount": "Failed",
+    "totalTime": "Total Time",
+    "partialFailureWarning": " modes failed. These modes may not be applicable to your input.",
+    "notApplicable": "N/A"
+  },
+  "errors": {
+    "emptyInput": "Please enter an expression",
+    "systemError": "System error: Cannot load math engine. Check console (F12).",
+    "cannotCalculate": "Cannot calculate"
+  },
+  "categories": {
+    "title": "Calculator Categories",
+    "subtitle": "Select calculation type",
+    "backToList": "Back to Categories",
+    "examples": "Examples",
+    "linearEquation": "Linear Equation",
+    "quadraticEquation": "Quadratic Equation",
+    "geometry": "Geometry",
+    "statistics": "Statistics",
+    "factorization": "Factorization",
+    "prime": "Prime Numbers",
+    "simultaneousEquations": "Simultaneous Equations",
+    "polynomial": "Polynomial",
+    "inequality": "Inequality",
+    "probability": "Probability",
+    "matrix": "Matrix",
+    "exponent": "Exponent/Log",
+    "trigonometry": "Trigonometry",
+    "sequence": "Sequence",
+    "vector": "Vector",
+    "complexNumber": "Complex Number",
+    "calculus": "Calculus"
+  },
+  "settings": {
+    "language": "Language",
+    "korean": "한국어",
+    "english": "English",
+    "theme": "Theme",
+    "lightMode": "Light",
+    "darkMode": "Dark"
+  },
+  "history": {
+    "title": "Calculation History",
+    "all": "All",
+    "clearAll": "Clear All",
+    "delete": "Delete",
+    "noItems": "No history",
+    "showingRecent": "Showing recent {{count}}",
+    "justNow": "Just now",
+    "minutesAgo": "{{count}} min ago",
+    "hoursAgo": "{{count}} hr ago",
+    "daysAgo": "{{count}} day ago"
+  },
+  "favorites": {
+    "title": "Favorites",
+    "addFavorite": "Add to favorites",
+    "removeFavorite": "Remove from favorites",
+    "remove": "Remove",
+    "noItems": "No favorites"
+  },
+  "importExport": {
+    "export": "Export",
+    "import": "Import",
+    "exportJSON": "Export JSON",
+    "exportCSV": "Export CSV",
+    "importSuccess": "Imported {{count}} items",
+    "importError": "Import failed: {{error}}"
+  },
+  "formulas": {
+    "title": "Formula Library",
+    "subtitle": "Search over 100 math formulas and insert them directly into the calculator",
+    "searchPlaceholder": "Search by formula name, description, or equation...",
+    "allCategories": "All Categories",
+    "resultCount": "{{count}} formulas",
+    "noResults": "No results found",
+    "insertToCalculator": "Insert to Calculator",
+    "copy": "Copy"
+  }
+}

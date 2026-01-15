@@ -1,0 +1,66 @@
+{
+  "appId": "com.mathhelper.app",
+  "productName": "Math Helper",
+  "copyright": "Copyright © 2025 Math Helper Team",
+  "directories": {
+    "output": "dist",
+    "buildResources": "build"
+  },
+  "files": [
+    "main.js",
+    "preload.js",
+    "renderer/**/*",
+    "python-server/**/*",
+    "package.json"
+  ],
+  "extraResources": [
+    {
+      "from": "../src",
+      "to": "app/src",
+      "filter": ["**/*"]
+    },
+    {
+      "from": "../config",
+      "to": "app/config",
+      "filter": ["**/*"]
+    },
+    {
+      "from": "../requirements.txt",
+      "to": "app/requirements.txt"
+    }
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "icon.ico",
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "installerIcon": "icon.ico",
+    "uninstallerIcon": "icon.ico",
+    "installerHeaderIcon": "icon.ico",
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Math Helper"
+  },
+  "mac": {
+    "target": ["dmg"],
+    "icon": "icon.icns",
+    "category": "public.app-category.education",
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}"
+  },
+  "linux": {
+    "target": ["AppImage"],
+    "icon": "icon.png",
+    "category": "Education",
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}"
+  },
+  "compression": "maximum",
+  "publish": null
+}
