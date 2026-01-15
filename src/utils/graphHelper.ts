@@ -85,6 +85,13 @@ export function convertToPlotFormat(expression: string, variable: string = 'x'):
   // 빈 문자열
   if (!expr) return variable
 
+  // ✅ v1.0.33: 변수가 x가 아닌 경우 x로 치환 (function-plot은 기본적으로 x를 변수로 인식)
+  if (variable && variable !== 'x') {
+    // 단어 경계(\b)를 사용하여 변수명만 정확히 교체 (예: t -> x)
+    // tan, sqrt 등의 함수명에 포함된 문자는 교체되지 않음
+    expr = expr.replace(new RegExp(`\\b${variable}\\b`, 'g'), 'x')
+  }
+
   // 1. 함수 정의 형식 처리 (y=sin(x) → sin(x), f(x)=x^2 → x^2)
   expr = expr.replace(/^[a-zA-Z](\s*\([a-zA-Z]\))?\s*=\s*/, '')
 

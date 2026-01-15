@@ -173,6 +173,12 @@ export default function GraphView({
       const width = Math.max(container.clientWidth || 400, 300)
       const height = 400
 
+      // ✅ v1.0.33: function-plot 라이브러리 로드 확인
+      if (typeof functionPlot !== 'function') {
+        console.error('[GraphView] functionPlot is not a function:', typeof functionPlot, functionPlot)
+        throw new Error('그래프 라이브러리를 로드할 수 없습니다 (초기화 오류)')
+      }
+
       // ✅ function-plot 옵션 (공식 문서 기반)
       const options: FunctionPlotOptions = {
         target: container,  // HTMLElement 직접 전달
@@ -191,9 +197,8 @@ export default function GraphView({
         data: [
           {
             fn: plotExpr,
-            sampler: 'builtIn',  // ✅ 기본 샘플러 사용 (더 안정적)
+            // ✅ v1.0.34: sampler 옵션 제거 (기본값 사용으로 호환성 향상)
             graphType: 'polyline',
-            nSamples: 500,
             color: '#2563eb'
           }
         ]

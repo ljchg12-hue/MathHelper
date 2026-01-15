@@ -78,6 +78,14 @@ export default function UniversalCalculator({ initialInput, onInputUsed, forceMo
   // ✅ v1.0.33: Rad/Deg 모드 (각도 단위)
   const [angleUnit, setAngleUnit] = useState<'rad' | 'deg'>('rad')
 
+  // ✅ v1.0.34: forceMode prop 변경 시 mode 동기화
+  useEffect(() => {
+    if (forceMode && forceMode !== mode) {
+      setMode(forceMode)
+      console.log('[UniversalCalculator] Mode synced from forceMode:', forceMode)
+    }
+  }, [forceMode])
+
   // ✅ 전체 모드 정의
   const allModes: Mode[] = [
     {
@@ -175,6 +183,16 @@ export default function UniversalCalculator({ initialInput, onInputUsed, forceMo
       }
     }
   }, [initialInput, onInputUsed])
+
+  // ✅ v1.0.33: forceMode 변경 시 모드 동기화 (공학용 계산기 모드 전환 수정)
+  useEffect(() => {
+    if (forceMode) {
+      setMode(forceMode)
+      // 모드 변경 시 결과 초기화 (혼동 방지)
+      setResult(null)
+      setError('')
+    }
+  }, [forceMode])
 
   // ✅ Phase 3: 변수 분석 (다중 변수 감지) - v1.0.29: 모든 변수 관련 모드에서 작동
   const variableRelatedModes: CalculatorMode[] = ['solve', 'differentiate', 'integrate', 'limit', 'calculateAll']
@@ -400,7 +418,7 @@ export default function UniversalCalculator({ initialInput, onInputUsed, forceMo
 
     // ✅ Phase 1: mathAPI 존재 확인
     if (!window.mathAPI) {
-      setError(t('errors.systemError'))
+      setError('시스템 오류: 수학 엔진이 로드되지 않았습니다. 앱을 재시작해주세요.')
       setIsCalculating(false)
       return
     }

@@ -3,10 +3,10 @@ declare global {
   interface Window {
     mathAPI?: {
       // 기본 계산
-      evaluate: (expr: string) => any
+      evaluate: (expr: string, angleUnit?: 'rad' | 'deg') => any
 
       // 방정식/식 조작
-      solve: (equation: string, variable?: string) => any
+      solve: (equation: string, variable?: string, parameterValues?: Record<string, string>) => any
       simplify: (expr: string) => any
       factor: (expr: string) => any
       expand: (expr: string) => any
