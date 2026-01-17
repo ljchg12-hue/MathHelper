@@ -36,10 +36,11 @@ class OllamaService {
     try {
       const response = await fetch(`${this.config.baseUrl}/api/tags`, {
         method: 'GET',
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(30000), // 30초로 증가 (모델 로딩 대기)
       })
       return response.ok
-    } catch {
+    } catch (error) {
+      console.warn('[OllamaService] 상태 확인 실패:', error instanceof Error ? error.message : error)
       return false
     }
   }
@@ -49,11 +50,19 @@ class OllamaService {
    */
   async getModels(): Promise<string[]> {
     try {
-      const response = await fetch(`${this.config.baseUrl}/api/tags`)
-      if (!response.ok) return []
+      const response = await fetch(`${this.config.baseUrl}/api/tags`, {
+        signal: AbortSignal.timeout(30000),
+      })
+      if (!response.ok) {
+        console.warn('[OllamaService] 모델 목록 가져오기 실패:', response.status, response.statusText)
+        return []
+      }
       const data = await response.json()
-      return data.models?.map((m: { name: string }) => m.name) || []
-    } catch {
+      const models = data.models?.map((m: { name: string }) => m.name) || []
+      console.log('[OllamaService] 사용 가능한 모델:', models)
+      return models
+    } catch (error) {
+      console.warn('[OllamaService] 모델 목록 에러:', error instanceof Error ? error.message : error)
       return []
     }
   }
