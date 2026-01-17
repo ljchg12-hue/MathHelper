@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Zap } from 'lucide-react'
+import { Zap, Sparkles, MessageSquare, AlertCircle, Bot } from 'lucide-react'
 import Card from './Card'
 import MathKeyboard from './MathKeyboard'
 import CalculationHistory from './CalculationHistory'
@@ -15,6 +15,16 @@ import { parseInputIntent, shouldAutoSwitch, type ParsedInput } from '../utils/s
 import { getUserFriendlyError, formatErrorMessage } from '../utils/errorMessages'
 import { analyzeVariables, type VariableAnalysis } from '../utils/variableAnalyzer'
 import { validateInput, validateInputRealtime, type ValidationResult } from '../utils/inputValidation'
+// AI 계산 도우미
+import {
+  explainSolution,
+  parseWordProblem,
+  analyzeError,
+  checkAIHelperStatus,
+  type AIExplanation,
+  type ParsedExpression,
+  type ErrorAnalysis,
+} from '../services/aiCalculationHelper'
 
 // ✅ CalculatorMode는 types.d.ts에서 global 정의됨
 
@@ -77,6 +87,18 @@ export default function UniversalCalculator({ initialInput, onInputUsed, forceMo
   const [inputWarning, setInputWarning] = useState<string>('')
   // ✅ v1.0.33: Rad/Deg 모드 (각도 단위)
   const [angleUnit, setAngleUnit] = useState<'rad' | 'deg'>('rad')
+
+  // ✅ v1.0.38: AI 계산 도우미 상태
+  const [aiHelperAvailable, setAiHelperAvailable] = useState(false)
+  const [aiHelperChecking, setAiHelperChecking] = useState(true)
+  const [wordProblemMode, setWordProblemMode] = useState(false)
+  const [wordProblemInput, setWordProblemInput] = useState('')
+  const [isParsingWordProblem, setIsParsingWordProblem] = useState(false)
+  const [parsedExpression, setParsedExpression] = useState<ParsedExpression | null>(null)
+  const [aiExplanation, setAiExplanation] = useState<AIExplanation | null>(null)
+  const [isExplaining, setIsExplaining] = useState(false)
+  const [aiErrorAnalysis, setAiErrorAnalysis] = useState<ErrorAnalysis | null>(null)
+  const [isAnalyzingError, setIsAnalyzingError] = useState(false)
 
   // ✅ v1.0.34: forceMode prop 변경 시 mode 동기화
   useEffect(() => {
@@ -167,6 +189,25 @@ export default function UniversalCalculator({ initialInput, onInputUsed, forceMo
     // ✅ 즐겨찾기 로드
     const savedFavorites = getItem<FavoriteItem[]>('calculationFavorites', { fallback: [] })
     setFavorites(savedFavorites)
+  }, [])
+
+  // ✅ v1.0.38: AI 도우미 상태 확인
+  useEffect(() => {
+    const checkAI = async () => {
+      setAiHelperChecking(true)
+      try {
+        const status = await checkAIHelperStatus()
+        setAiHelperAvailable(status.available)
+      } catch {
+        setAiHelperAvailable(false)
+      } finally {
+        setAiHelperChecking(false)
+      }
+    }
+    checkAI()
+    // 30초마다 상태 재확인
+    const interval = setInterval(checkAI, 30000)
+    return () => clearInterval(interval)
   }, [])
 
   // ✅ 공식 라이브러리에서 공식 입력 받기
@@ -322,6 +363,81 @@ export default function UniversalCalculator({ initialInput, onInputUsed, forceMo
       setShowToast(false)
     }, 3000)
   }, [])
+
+  // ✅ v1.0.38: 문장제 문제 AI 해석
+  const handleParseWordProblem = useCallback(async () => {
+    if (!wordProblemInput.trim() || !aiHelperAvailable) return
+
+    setIsParsingWordProblem(true)
+    setParsedExpression(null)
+
+    try {
+      const result = await parseWordProblem(wordProblemInput)
+      setParsedExpression(result)
+
+      if (result.success && result.expression) {
+        // 수식을 입력창에 자동 입력
+        setInput(result.expression)
+        showToastNotification(`🤖 수식 변환 완료: ${result.expression}`)
+      }
+    } catch (err) {
+      console.error('문장제 해석 실패:', err)
+    } finally {
+      setIsParsingWordProblem(false)
+    }
+  }, [wordProblemInput, aiHelperAvailable, showToastNotification])
+
+  // ✅ v1.0.38: AI 풀이 설명 요청
+  const handleExplainSolution = useCallback(async () => {
+    if (!result || !aiHelperAvailable) return
+
+    setIsExplaining(true)
+    setAiExplanation(null)
+
+    try {
+      const resultStr = mode === 'solve' && result.solutions !== undefined
+        ? result.solutions.join(', ')
+        : result.result
+
+      const explanation = await explainSolution(input, mode, resultStr, variable)
+      setAiExplanation(explanation)
+    } catch (err) {
+      console.error('AI 설명 실패:', err)
+    } finally {
+      setIsExplaining(false)
+    }
+  }, [result, input, mode, variable, aiHelperAvailable])
+
+  // ✅ v1.0.38: AI 오류 분석
+  const handleAnalyzeError = useCallback(async () => {
+    if (!error || !aiHelperAvailable) return
+
+    setIsAnalyzingError(true)
+    setAiErrorAnalysis(null)
+
+    try {
+      const analysis = await analyzeError(input, mode, error, variable)
+      setAiErrorAnalysis(analysis)
+
+      // 수정된 수식이 있으면 알림
+      if (analysis.correctedExpression) {
+        showToastNotification('💡 수정된 수식이 제안되었습니다')
+      }
+    } catch (err) {
+      console.error('오류 분석 실패:', err)
+    } finally {
+      setIsAnalyzingError(false)
+    }
+  }, [error, input, mode, variable, aiHelperAvailable, showToastNotification])
+
+  // ✅ v1.0.38: 수정된 수식 적용
+  const handleApplyCorrectedExpression = useCallback((corrected: string) => {
+    setInput(corrected)
+    setError('')
+    setAiErrorAnalysis(null)
+    showToastNotification('✅ 수정된 수식이 적용되었습니다')
+    inputRef.current?.focus()
+  }, [showToastNotification])
 
   // ✅ 스마트 입력 처리: 실시간 파싱 및 자동 모드 전환
   const handleInputChange = useCallback((newInput: string) => {
@@ -685,21 +801,60 @@ export default function UniversalCalculator({ initialInput, onInputUsed, forceMo
         {/* 헤더 */}
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-2xl font-bold text-gray-900">
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
               {currentMode.icon} {currentMode.label}
             </h2>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
               💡 {t('ui.shortcuts')}
             </p>
           </div>
-          <button
-            onClick={() => setShowKeyboard(!showKeyboard)}
-            className="px-3 py-1 text-sm bg-gray-200 hover:bg-gray-300 rounded-lg"
-            title={t('ui.shortcutHint')}
-          >
-            {showKeyboard ? `⌨️ ${t('ui.hideKeyboard')}` : `⌨️ ${t('ui.showKeyboard')}`}
-          </button>
+          <div className="flex items-center gap-2">
+            {/* AI 도우미 상태 표시 */}
+            <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-gray-100 dark:bg-gray-700">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  aiHelperChecking
+                    ? 'bg-yellow-400 animate-pulse'
+                    : aiHelperAvailable
+                    ? 'bg-green-500'
+                    : 'bg-red-500'
+                }`}
+              />
+              <span className="text-xs text-gray-600 dark:text-gray-300">
+                {aiHelperChecking ? 'AI 확인중' : aiHelperAvailable ? 'AI 연결됨' : 'AI 오프라인'}
+              </span>
+            </div>
+            <button
+              onClick={() => setShowKeyboard(!showKeyboard)}
+              className="px-3 py-1 text-sm bg-gray-200 dark:bg-gray-600 hover:bg-gray-300 dark:hover:bg-gray-500 rounded-lg text-gray-700 dark:text-gray-200"
+              title={t('ui.shortcutHint')}
+            >
+              {showKeyboard ? `⌨️ ${t('ui.hideKeyboard')}` : `⌨️ ${t('ui.showKeyboard')}`}
+            </button>
+          </div>
         </div>
+
+        {/* ✅ v1.0.38: AI 문장제 입력 모드 토글 */}
+        {aiHelperAvailable && (
+          <div className="flex items-center gap-3 p-3 bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-lg border border-purple-200 dark:border-purple-700">
+            <Bot className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+            <span className="text-sm font-medium text-purple-700 dark:text-purple-300">AI 도우미</span>
+            <button
+              onClick={() => {
+                setWordProblemMode(!wordProblemMode)
+                setParsedExpression(null)
+              }}
+              className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+                wordProblemMode
+                  ? 'bg-purple-600 text-white'
+                  : 'bg-white dark:bg-gray-700 text-purple-600 dark:text-purple-400 border border-purple-300 dark:border-purple-600 hover:bg-purple-50 dark:hover:bg-purple-900/30'
+              }`}
+            >
+              <MessageSquare className="w-4 h-4 inline mr-1" />
+              문장제 입력
+            </button>
+          </div>
+        )}
 
         {/* 모드 선택 (forceMode가 없을 때만 표시) */}
         {!forceMode && (
@@ -726,9 +881,66 @@ export default function UniversalCalculator({ initialInput, onInputUsed, forceMo
           </div>
         )}
 
+        {/* ✅ v1.0.38: AI 문장제 입력 영역 */}
+        {wordProblemMode && aiHelperAvailable && (
+          <div className="p-4 bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-xl border-2 border-purple-200 dark:border-purple-700 space-y-3">
+            <div className="flex items-center gap-2">
+              <MessageSquare className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+              <label className="text-sm font-semibold text-purple-700 dark:text-purple-300">
+                문장으로 문제를 입력하세요
+              </label>
+            </div>
+            <textarea
+              value={wordProblemInput}
+              onChange={(e) => setWordProblemInput(e.target.value)}
+              placeholder="예: 사과 3개와 배 5개를 합치면 몇 개일까요?"
+              className="w-full px-4 py-3 text-base border-2 border-purple-300 dark:border-purple-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent resize-none bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+              rows={2}
+            />
+            <div className="flex items-center gap-3">
+              <button
+                onClick={handleParseWordProblem}
+                disabled={isParsingWordProblem || !wordProblemInput.trim()}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${
+                  isParsingWordProblem || !wordProblemInput.trim()
+                    ? 'bg-gray-300 dark:bg-gray-600 text-gray-500 dark:text-gray-400 cursor-not-allowed'
+                    : 'bg-purple-600 hover:bg-purple-700 text-white shadow-md'
+                }`}
+              >
+                {isParsingWordProblem ? (
+                  <>
+                    <span className="animate-spin">⏳</span>
+                    AI 분석중...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4" />
+                    수식으로 변환
+                  </>
+                )}
+              </button>
+              {parsedExpression && (
+                <span className={`text-sm ${parsedExpression.success ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                  {parsedExpression.success ? `✅ 신뢰도: ${parsedExpression.confidence === 'high' ? '높음' : parsedExpression.confidence === 'medium' ? '보통' : '낮음'}` : '❌ 변환 실패'}
+                </span>
+              )}
+            </div>
+            {/* 변환 결과 표시 */}
+            {parsedExpression && parsedExpression.success && (
+              <div className="p-3 bg-white dark:bg-gray-800 rounded-lg border border-purple-200 dark:border-purple-600">
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-1">변환된 수식:</p>
+                <p className="text-lg font-mono font-bold text-purple-700 dark:text-purple-300">{parsedExpression.expression}</p>
+                {parsedExpression.explanation && (
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">💡 {parsedExpression.explanation}</p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* 입력 영역 */}
         <div className="space-y-2">
-          <label className="block text-sm font-medium text-gray-700">
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
             {t('ui.inputExpression')}
             <span className="ml-2 text-xs font-bold text-blue-600">
               [{t('ui.currentMode')}: {currentMode.label}]
@@ -968,8 +1180,81 @@ export default function UniversalCalculator({ initialInput, onInputUsed, forceMo
 
         {/* 에러 메시지 */}
         {error && (
-          <div className="p-4 bg-red-50 border-2 border-red-200 rounded-lg">
-            <p className="text-red-700 font-medium">❌ {error}</p>
+          <div className="space-y-3">
+            <div className="p-4 bg-red-50 dark:bg-red-900/20 border-2 border-red-200 dark:border-red-700 rounded-lg">
+              <div className="flex items-start justify-between">
+                <p className="text-red-700 dark:text-red-300 font-medium">❌ {error}</p>
+                {aiHelperAvailable && !aiErrorAnalysis && (
+                  <button
+                    onClick={handleAnalyzeError}
+                    disabled={isAnalyzingError}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-red-100 dark:bg-red-800 hover:bg-red-200 dark:hover:bg-red-700 text-red-700 dark:text-red-200 rounded-lg transition-colors"
+                  >
+                    {isAnalyzingError ? (
+                      <>
+                        <span className="animate-spin">⏳</span>
+                        분석중...
+                      </>
+                    ) : (
+                      <>
+                        <AlertCircle className="w-4 h-4" />
+                        AI 오류 분석
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* ✅ v1.0.38: AI 오류 분석 결과 */}
+            {aiErrorAnalysis && (
+              <div className="p-4 bg-amber-50 dark:bg-amber-900/20 border-2 border-amber-200 dark:border-amber-700 rounded-lg space-y-3">
+                <div className="flex items-center gap-2">
+                  <Bot className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                  <span className="font-semibold text-amber-700 dark:text-amber-300">AI 오류 분석</span>
+                </div>
+
+                <div>
+                  <p className="text-sm font-medium text-amber-800 dark:text-amber-200 mb-1">📋 원인:</p>
+                  <p className="text-amber-700 dark:text-amber-300">{aiErrorAnalysis.cause}</p>
+                </div>
+
+                {aiErrorAnalysis.suggestions.length > 0 && (
+                  <div>
+                    <p className="text-sm font-medium text-amber-800 dark:text-amber-200 mb-1">💡 해결 방법:</p>
+                    <ul className="list-disc list-inside space-y-1 text-amber-700 dark:text-amber-300">
+                      {aiErrorAnalysis.suggestions.map((suggestion, i) => (
+                        <li key={i}>{suggestion}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {aiErrorAnalysis.correctedExpression && (
+                  <div className="p-3 bg-white dark:bg-gray-800 rounded-lg border border-amber-300 dark:border-amber-600">
+                    <p className="text-sm font-medium text-amber-800 dark:text-amber-200 mb-2">✨ 수정된 수식:</p>
+                    <div className="flex items-center justify-between">
+                      <code className="text-lg font-mono font-bold text-amber-700 dark:text-amber-300">
+                        {aiErrorAnalysis.correctedExpression}
+                      </code>
+                      <button
+                        onClick={() => handleApplyCorrectedExpression(aiErrorAnalysis.correctedExpression!)}
+                        className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-sm font-medium rounded-lg transition-colors"
+                      >
+                        적용하기
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  onClick={() => setAiErrorAnalysis(null)}
+                  className="text-sm text-amber-600 dark:text-amber-400 hover:underline"
+                >
+                  닫기
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -1019,15 +1304,90 @@ export default function UniversalCalculator({ initialInput, onInputUsed, forceMo
                 </div>
 
                 {result.steps && result.steps.length > 0 && (
-                  <div className="p-4 bg-gray-50 border-2 border-gray-200 rounded-lg">
-                    <p className="text-sm font-medium text-gray-700 mb-2">📝 {t('ui.steps')}:</p>
-                    <ol className="space-y-1 text-gray-600">
+                  <div className="p-4 bg-gray-50 dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 rounded-lg">
+                    <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">📝 {t('ui.steps')}:</p>
+                    <ol className="space-y-1 text-gray-600 dark:text-gray-400">
                       {result.steps.map((step: string, i: number) => (
                         <li key={i} className="font-mono text-sm">
                           {i + 1}. {step}
                         </li>
                       ))}
                     </ol>
+                  </div>
+                )}
+
+                {/* ✅ v1.0.38: AI 풀이 설명 버튼 및 결과 */}
+                {aiHelperAvailable && (
+                  <div className="space-y-3">
+                    {!aiExplanation && (
+                      <button
+                        onClick={handleExplainSolution}
+                        disabled={isExplaining}
+                        className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${
+                          isExplaining
+                            ? 'bg-gray-300 dark:bg-gray-600 text-gray-500 dark:text-gray-400 cursor-not-allowed'
+                            : 'bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white shadow-md'
+                        }`}
+                      >
+                        {isExplaining ? (
+                          <>
+                            <span className="animate-spin">⏳</span>
+                            AI 설명 생성중...
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="w-4 h-4" />
+                            🤖 AI 풀이 설명 보기
+                          </>
+                        )}
+                      </button>
+                    )}
+
+                    {aiExplanation && (
+                      <div className="p-4 bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 border-2 border-purple-200 dark:border-purple-700 rounded-xl space-y-4">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <Bot className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                            <span className="font-semibold text-purple-700 dark:text-purple-300">AI 풀이 설명</span>
+                          </div>
+                          <button
+                            onClick={() => setAiExplanation(null)}
+                            className="text-sm text-purple-600 dark:text-purple-400 hover:underline"
+                          >
+                            닫기
+                          </button>
+                        </div>
+
+                        <div className="p-3 bg-white dark:bg-gray-800 rounded-lg">
+                          <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{aiExplanation.explanation}</p>
+                        </div>
+
+                        {aiExplanation.steps.length > 0 && (
+                          <div>
+                            <p className="text-sm font-semibold text-purple-700 dark:text-purple-300 mb-2">📝 단계별 풀이:</p>
+                            <ol className="space-y-2">
+                              {aiExplanation.steps.map((step, i) => (
+                                <li key={i} className="flex gap-3 p-2 bg-white dark:bg-gray-800 rounded-lg">
+                                  <span className="flex-shrink-0 w-6 h-6 flex items-center justify-center bg-purple-500 text-white text-sm font-bold rounded-full">
+                                    {i + 1}
+                                  </span>
+                                  <span className="text-gray-700 dark:text-gray-300">{step}</span>
+                                </li>
+                              ))}
+                            </ol>
+                          </div>
+                        )}
+
+                        {aiExplanation.tips && aiExplanation.tips.length > 0 && (
+                          <div className="p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-700">
+                            <p className="text-sm font-semibold text-yellow-700 dark:text-yellow-300 mb-1">💡 팁:</p>
+                            {aiExplanation.tips.map((tip, i) => (
+                              <p key={i} className="text-yellow-700 dark:text-yellow-300">{tip}</p>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

@@ -218,6 +218,38 @@ function evaluateExpression(expr, angleUnit = 'rad') {
     // ✅ HIGH #3: 입력 검증
     expr = validateInput(expr)
 
+    // ✅ v1.0.35: 사용자 친화적 문법 변환 (확장)
+    // sum(1~50) → sum(range(1, 51)) 변환
+    expr = expr.replace(/sum\s*\(\s*(\d+)\s*~\s*(\d+)\s*\)/gi, (match, start, end) => {
+      return `sum(range(${start}, ${parseInt(end) + 1}))`
+    })
+    // prod(1~10) → prod(range(1, 11)) 변환
+    expr = expr.replace(/prod\s*\(\s*(\d+)\s*~\s*(\d+)\s*\)/gi, (match, start, end) => {
+      return `prod(range(${start}, ${parseInt(end) + 1}))`
+    })
+    // n! → factorial(n) 변환 (예: 5! → factorial(5), (n+1)! → factorial(n+1))
+    expr = expr.replace(/(\d+)!/g, 'factorial($1)')
+    expr = expr.replace(/\(([^)]+)\)!/g, 'factorial($1)')
+    // nPr(n,r) → permutations(n,r) 변환
+    expr = expr.replace(/nPr\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)/gi, 'permutations($1,$2)')
+    expr = expr.replace(/P\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)/g, 'permutations($1,$2)')
+    // nCr(n,r) → combinations(n,r) 변환
+    expr = expr.replace(/nCr\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)/gi, 'combinations($1,$2)')
+    expr = expr.replace(/C\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)/g, 'combinations($1,$2)')
+    // 암시적 곱셈: 2π → 2*pi, 2e → 2*e, 2( → 2*(
+    expr = expr.replace(/(\d)(pi|e|π)(?![a-zA-Z])/gi, '$1*$2')
+    expr = expr.replace(/(\d)\(/g, '$1*(')
+    expr = expr.replace(/\)(\d)/g, ')*$1')
+    expr = expr.replace(/\)(pi|e|π|[a-zA-Z])/gi, ')*$1')
+    // π → pi 변환
+    expr = expr.replace(/π/g, 'pi')
+    // log₂(x) → log(x, 2), log₁₀(x) → log(x, 10) 변환
+    expr = expr.replace(/log₂\s*\(/gi, 'log(')
+    expr = expr.replace(/log₁₀\s*\(/gi, 'log10(')
+    // ² → ^2, ³ → ^3 변환
+    expr = expr.replace(/²/g, '^2')
+    expr = expr.replace(/³/g, '^3')
+
     // ✅ Phase 2 Items 13-14: Edge case validation
     const exprLower = expr.toLowerCase()
 

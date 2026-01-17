@@ -61,12 +61,52 @@ export default function MathKeyboard({ onInput, onClear, onBackspace, angleUnit 
     { label: 'ⁿ√', value: 'nthRoot(', variant: 'inverse' },
   ]
 
+  // ✅ v1.0.35: 추가 수학 함수 키
+  const basicMathKeys: KeyButton[] = [
+    { label: 'n!', value: '!', variant: 'function' },
+    { label: 'mod', value: ' mod ', variant: 'function' },
+    { label: '⌊x⌋', value: 'floor(', variant: 'function' },
+    { label: '⌈x⌉', value: 'ceil(', variant: 'function' },
+    { label: 'round', value: 'round(', variant: 'function' },
+  ]
+
+  // 2nd 모드 고급 수학 함수 키
+  const advancedMathKeys: KeyButton[] = [
+    { label: 'nPr', value: 'nPr(', variant: 'inverse' },
+    { label: 'nCr', value: 'nCr(', variant: 'inverse' },
+    { label: 'gcd', value: 'gcd(', variant: 'inverse' },
+    { label: 'lcm', value: 'lcm(', variant: 'inverse' },
+    { label: 'log₂', value: 'log2(', variant: 'inverse' },
+  ]
+
+  // ✅ v1.0.35: 시그마/프로덕트 키
+  const sumProdKeys: KeyButton[] = [
+    { label: 'Σ', value: 'sum(', variant: 'function' },
+    { label: 'Π', value: 'prod(', variant: 'function' },
+    { label: 'mean', value: 'mean(', variant: 'function' },
+    { label: 'std', value: 'std(', variant: 'function' },
+    { label: 'var', value: 'variance(', variant: 'function' },
+  ]
+
+  // 2nd 모드 통계 함수
+  const statKeys: KeyButton[] = [
+    { label: 'min', value: 'min(', variant: 'inverse' },
+    { label: 'max', value: 'max(', variant: 'inverse' },
+    { label: 'med', value: 'median(', variant: 'inverse' },
+    { label: 'rand', value: 'random()', variant: 'inverse' },
+    { label: '|x|', value: 'abs(', variant: 'inverse' },
+  ]
+
   const keys: KeyButton[][] = [
     // 1행: 함수 (2nd 모드에 따라 변경)
     secondMode ? inverseFunctionKeys : basicFunctionKeys,
     // 2행: 지수/루트 (2nd 모드에 따라 변경)
     secondMode ? hyperbolicKeys : basicPowerKeys,
-    // 3행: 상수/변수/추가 연산자
+    // 3행: 추가 수학 함수 (2nd 모드에 따라 변경) - v1.0.35
+    secondMode ? advancedMathKeys : basicMathKeys,
+    // 4행: 시그마/통계 (2nd 모드에 따라 변경) - v1.0.35
+    secondMode ? statKeys : sumProdKeys,
+    // 5행: 상수/변수/추가 연산자
     [
       { label: 'π', value: 'pi', variant: 'special' },
       { label: 'e', value: 'e', variant: 'special' },
@@ -74,7 +114,7 @@ export default function MathKeyboard({ onInput, onClear, onBackspace, angleUnit 
       { label: 'y', value: 'y', variant: 'special' },
       { label: secondMode ? '∞' : 'i', value: secondMode ? 'Infinity' : 'i', variant: 'special' },
     ],
-    // 4행: 숫자 7-9, 연산자
+    // 6행: 숫자 7-9, 연산자
     [
       { label: '7', value: '7', variant: 'number' },
       { label: '8', value: '8', variant: 'number' },
@@ -82,7 +122,7 @@ export default function MathKeyboard({ onInput, onClear, onBackspace, angleUnit 
       { label: '÷', value: '/', variant: 'operator' },
       { label: '(', value: '(', variant: 'operator' },
     ],
-    // 5행: 숫자 4-6, 연산자
+    // 7행: 숫자 4-6, 연산자
     [
       { label: '4', value: '4', variant: 'number' },
       { label: '5', value: '5', variant: 'number' },
@@ -90,7 +130,7 @@ export default function MathKeyboard({ onInput, onClear, onBackspace, angleUnit 
       { label: '×', value: '*', variant: 'operator' },
       { label: ')', value: ')', variant: 'operator' },
     ],
-    // 6행: 숫자 1-3, 연산자
+    // 8행: 숫자 1-3, 연산자
     [
       { label: '1', value: '1', variant: 'number' },
       { label: '2', value: '2', variant: 'number' },
@@ -98,7 +138,7 @@ export default function MathKeyboard({ onInput, onClear, onBackspace, angleUnit 
       { label: '−', value: '-', variant: 'operator' },
       { label: '=', value: '=', variant: 'operator' },
     ],
-    // 7행: 0, 소수점, 연산자
+    // 9행: 0, 소수점, 연산자
     [
       { label: '0', value: '0', variant: 'number' },
       { label: '.', value: '.', variant: 'number' },
@@ -106,7 +146,7 @@ export default function MathKeyboard({ onInput, onClear, onBackspace, angleUnit 
       { label: ',', value: ',', variant: 'operator' },
       { label: '%', value: '%', variant: 'operator' },
     ],
-    // 8행: 제어 버튼
+    // 10행: 제어 버튼
     [
       { label: '2nd', value: '2nd', variant: 'special' },
       { label: '←', value: 'backspace', variant: 'special' },
