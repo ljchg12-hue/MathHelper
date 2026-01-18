@@ -1,6 +1,7 @@
 /**
  * AI 계산 도우미 서비스
- * Ollama + qwen2-math:7b를 사용한 수학 계산 지원
+ * Ollama + 한국어 지원 모델을 사용한 수학 계산 지원
+ * (exaone3.5, qwen2.5 등 한국어 지원 모델 권장)
  *
  * 기능:
  * 1. 풀이 설명 - 계산 결과에 단계별 풀이 과정 설명
@@ -57,6 +58,10 @@ export async function explainSolution(
 
   const prompt = `당신은 친절한 수학 선생님입니다. 학생에게 풀이 과정을 쉽게 설명해주세요.
 
+## ⚠️ 언어 규칙 (필수)
+- 반드시 한국어로만 응답하세요
+- 중국어, 일본어, 러시아어, 영어 사용 금지
+
 ## 문제
 - 수식: ${input}
 - 계산 유형: ${modeName}
@@ -107,6 +112,10 @@ export async function parseWordProblem(
   problem: string
 ): Promise<ParsedExpression> {
   const prompt = `당신은 수학 문제 해석 전문가입니다. 문장으로 된 수학 문제를 수식으로 변환해주세요.
+
+## ⚠️ 언어 규칙 (필수)
+- 반드시 한국어로만 응답하세요
+- 중국어, 일본어, 러시아어, 영어 사용 금지
 
 ## 문장제 문제
 ${problem}
@@ -178,6 +187,10 @@ export async function analyzeError(
   const modeName = MODE_NAMES[mode] || mode
 
   const prompt = `당신은 수학 오류 분석 전문가입니다. 계산 오류의 원인을 분석하고 해결 방법을 제시해주세요.
+
+## ⚠️ 언어 규칙 (필수)
+- 반드시 한국어로만 응답하세요
+- 중국어, 일본어, 러시아어, 영어 사용 금지
 
 ## 오류 정보
 - 입력 수식: ${input}
@@ -398,13 +411,23 @@ export async function checkAIHelperStatus(): Promise<{
     }
 
     const models = await ollamaService.getModels()
-    const hasModel = models.some(m => m.includes('qwen2-math') || m.includes('qwen2.5-math'))
+    // 한국어 지원 모델 또는 수학 모델 확인 (대소문자 무시)
+    const koreanPatterns = ['exaone', 'qwen2.5', 'gemma2', 'llama3']
+    const mathPatterns = ['qwen2-math', 'qwen2.5-math']
 
-    if (!hasModel) {
+    const hasKoreanModel = models.some(m => koreanPatterns.some(kp => m.toLowerCase().includes(kp.toLowerCase())))
+    const hasMathModel = models.some(m => mathPatterns.some(mp => m.toLowerCase().includes(mp.toLowerCase())))
+
+    if (!hasKoreanModel && !hasMathModel) {
       return {
         available: false,
-        message: '수학 모델이 설치되지 않았습니다.',
+        message: '호환 모델이 설치되지 않았습니다. (exaone3.5, qwen2.5 권장)',
       }
+    }
+
+    // 한국어 모델 자동 선택
+    if (hasKoreanModel) {
+      await ollamaService.selectKoreanFriendlyModel()
     }
 
     return {

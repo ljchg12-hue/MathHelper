@@ -115,6 +115,12 @@ function buildPrompt(
 ): string {
   return `당신은 한국 수학 교육 전문가입니다. 다음 조건에 맞는 수학 문제를 1개 만들어주세요.
 
+## ⚠️ 언어 규칙 (필수)
+- **반드시 한국어로만 응답하세요**
+- 중국어(汉字), 일본어(ひらがな), 러시아어(кириллица), 영어 사용 금지
+- 모든 텍스트는 한글, 숫자, 수학기호만 사용
+- 이름: 민수, 지영, 철수, 영희, 수진 등 한국식 이름만 사용
+
 ## 조건
 - 대상: ${gradeName}
 - 유형: ${categoryInfo.name} (${categoryInfo.examples})
@@ -268,6 +274,7 @@ export async function checkOllamaStatus(): Promise<{
   connected: boolean
   hasModel: boolean
   models: string[]
+  selectedModel?: string
 }> {
   const connected = await ollamaService.checkStatus()
   if (!connected) {
@@ -275,9 +282,22 @@ export async function checkOllamaStatus(): Promise<{
   }
 
   const models = await ollamaService.getModels()
-  const hasModel = models.some(m => m.includes('qwen2-math') || m.includes('qwen2.5-math'))
 
-  return { connected, hasModel, models }
+  // 한국어 지원 모델 또는 수학 모델 확인 (대소문자 무시)
+  const koreanPatterns = ['exaone', 'qwen2.5', 'gemma2', 'llama3']
+  const mathPatterns = ['qwen2-math', 'qwen2.5-math']
+
+  const hasKoreanModel = models.some(m => koreanPatterns.some(kp => m.toLowerCase().includes(kp.toLowerCase())))
+  const hasMathModel = models.some(m => mathPatterns.some(mp => m.toLowerCase().includes(mp.toLowerCase())))
+  const hasModel = hasKoreanModel || hasMathModel
+
+  // 한국어 모델 우선 자동 선택
+  let selectedModel: string | undefined
+  if (hasKoreanModel) {
+    selectedModel = await ollamaService.selectKoreanFriendlyModel() || undefined
+  }
+
+  return { connected, hasModel, models, selectedModel }
 }
 
 /**

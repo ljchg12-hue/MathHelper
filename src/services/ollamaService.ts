@@ -16,9 +16,18 @@ export interface OllamaConfig {
   timeout: number
 }
 
+// 한국어 지원 모델 우선순위 (설치된 모델 중 자동 선택)
+// 검색 키워드 (대소문자 무시, 부분 매칭)
+const KOREAN_MODEL_PATTERNS = [
+  'exaone',      // LG AI 한국어 특화 (최우선) - exaone-3.5, exaone3.5, exaone4.0 등
+  'qwen2.5',     // 다국어 지원
+  'gemma2',      // Google 다국어
+  'llama3',      // Meta 다국어
+]
+
 const DEFAULT_CONFIG: OllamaConfig = {
   baseUrl: 'http://localhost:11434',
-  model: 'qwen2-math:7b',
+  model: 'exaone3.5:7.8b',  // 한국어 지원 모델 (기본값)
   timeout: 60000, // 60초
 }
 
@@ -131,6 +140,42 @@ class OllamaService {
    */
   setBaseUrl(url: string) {
     this.config.baseUrl = url
+  }
+
+  /**
+   * 한국어 지원 모델 자동 선택
+   * 설치된 모델 중 한국어 지원 모델을 우선순위에 따라 선택
+   */
+  async selectKoreanFriendlyModel(): Promise<string | null> {
+    const availableModels = await this.getModels()
+    console.log('[OllamaService] 사용 가능한 모델:', availableModels)
+
+    // 우선순위대로 한국어 지원 모델 검색 (대소문자 무시)
+    for (const pattern of KOREAN_MODEL_PATTERNS) {
+      const found = availableModels.find(m => m.toLowerCase().includes(pattern.toLowerCase()))
+      if (found) {
+        console.log('[OllamaService] 한국어 지원 모델 선택:', found)
+        this.setModel(found)
+        return found
+      }
+    }
+
+    // 한국어 모델 없으면 첫 번째 사용 가능한 모델 사용
+    if (availableModels.length > 0) {
+      console.warn('[OllamaService] 한국어 모델 없음, 첫 번째 모델 사용:', availableModels[0])
+      this.setModel(availableModels[0])
+      return availableModels[0]
+    }
+
+    console.warn('[OllamaService] 사용 가능한 모델 없음')
+    return null
+  }
+
+  /**
+   * 현재 설정된 모델 가져오기
+   */
+  getModel(): string {
+    return this.config.model
   }
 }
 
