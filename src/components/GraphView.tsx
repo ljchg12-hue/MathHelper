@@ -9,6 +9,13 @@ import {
   isGraphable,
   extractVariables
 } from '../utils/graphHelper'
+import {
+  analyzeGraph,
+  naturalLanguageToExpression,
+  checkGraphHelperStatus,
+  type GraphAnalysis,
+  type NaturalLanguageToExpression,
+} from '../services/aiGraphHelper'
 
 // ============================================
 // 보안: function-plot 입력 검증 (unsafe-eval XSS 방지)
@@ -114,6 +121,63 @@ export default function GraphView({
   // ✅ 고유 ID 생성 (React 18+)
   const uniqueId = useId()
   const containerId = `graph-container-${uniqueId.replace(/:/g, '')}`
+
+  // ✅ v1.0.39: AI 그래프 도우미 상태
+  const [aiAvailable, setAiAvailable] = useState(false)
+  const [aiChecking, setAiChecking] = useState(true)
+  const [showAnalysis, setShowAnalysis] = useState(false)
+  const [graphAnalysis, setGraphAnalysis] = useState<GraphAnalysis | null>(null)
+  const [isAnalyzing, setIsAnalyzing] = useState(false)
+  const [showNaturalInput, setShowNaturalInput] = useState(false)
+  const [naturalInput, setNaturalInput] = useState('')
+  const [isConverting, setIsConverting] = useState(false)
+  const [convertedResult, setConvertedResult] = useState<NaturalLanguageToExpression | null>(null)
+
+  // ✅ AI 상태 확인
+  useEffect(() => {
+    const checkAI = async () => {
+      setAiChecking(true)
+      try {
+        const status = await checkGraphHelperStatus()
+        setAiAvailable(status.available)
+      } catch {
+        setAiAvailable(false)
+      }
+      setAiChecking(false)
+    }
+    checkAI()
+  }, [])
+
+  // ✅ AI 그래프 분석
+  const handleAnalyzeGraph = async () => {
+    if (!expression || isAnalyzing) return
+
+    setIsAnalyzing(true)
+    setShowAnalysis(true)
+    try {
+      const analysis = await analyzeGraph(expression, variable)
+      setGraphAnalysis(analysis)
+    } catch (err) {
+      console.error('그래프 분석 실패:', err)
+      setGraphAnalysis(null)
+    }
+    setIsAnalyzing(false)
+  }
+
+  // ✅ 자연어 → 수식 변환
+  const handleConvertNatural = async () => {
+    if (!naturalInput.trim() || isConverting) return
+
+    setIsConverting(true)
+    try {
+      const result = await naturalLanguageToExpression(naturalInput)
+      setConvertedResult(result)
+    } catch (err) {
+      console.error('변환 실패:', err)
+      setConvertedResult(null)
+    }
+    setIsConverting(false)
+  }
 
   // ✅ v1.0.32: 그래프 렌더링 함수 (참조 자료 기반 재작성)
   const renderGraph = useCallback(() => {
@@ -273,10 +337,104 @@ export default function GraphView({
           <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">
             📊 그래프
           </h3>
-          <span className="text-xs text-gray-500 dark:text-gray-400">
-            {generateGraphTitle(expression, mode, variable)}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              {generateGraphTitle(expression, mode, variable)}
+            </span>
+            {/* AI 상태 표시 */}
+            {!aiChecking && (
+              <span className={`w-2 h-2 rounded-full ${aiAvailable ? 'bg-green-500' : 'bg-gray-400'}`}
+                title={aiAvailable ? 'AI 사용 가능' : 'AI 미연결'} />
+            )}
+          </div>
         </div>
+
+        {/* ✅ v1.0.39: AI 기능 버튼 */}
+        {aiAvailable && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={handleAnalyzeGraph}
+              disabled={isAnalyzing || !expression}
+              className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-all flex items-center gap-1 ${
+                isAnalyzing
+                  ? 'bg-gray-200 text-gray-500 cursor-wait'
+                  : 'bg-gradient-to-r from-purple-500 to-pink-500 text-white hover:from-purple-600 hover:to-pink-600 shadow-sm'
+              }`}
+            >
+              {isAnalyzing ? (
+                <>
+                  <span className="animate-spin">⏳</span> 분석 중...
+                </>
+              ) : (
+                <>🤖 AI 그래프 분석</>
+              )}
+            </button>
+            <button
+              onClick={() => setShowNaturalInput(!showNaturalInput)}
+              className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-all ${
+                showNaturalInput
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-blue-900/30 dark:text-blue-300'
+              }`}
+            >
+              💬 자연어 입력
+            </button>
+          </div>
+        )}
+
+        {/* ✅ 자연어 입력 UI */}
+        {showNaturalInput && aiAvailable && (
+          <div className="p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-lg space-y-2">
+            <p className="text-sm text-blue-800 dark:text-blue-300 font-medium">
+              💬 자연어로 그래프 수식 입력
+            </p>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={naturalInput}
+                onChange={(e) => setNaturalInput(e.target.value)}
+                placeholder="예: x의 제곱, 사인함수, 1/x 그래프"
+                className="flex-1 px-3 py-2 border border-blue-300 dark:border-blue-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:ring-2 focus:ring-blue-500"
+                onKeyDown={(e) => e.key === 'Enter' && handleConvertNatural()}
+              />
+              <button
+                onClick={handleConvertNatural}
+                disabled={isConverting || !naturalInput.trim()}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium text-sm hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-all"
+              >
+                {isConverting ? '변환 중...' : '변환'}
+              </button>
+            </div>
+            {/* 변환 결과 */}
+            {convertedResult && (
+              <div className={`p-2 rounded-lg text-sm ${
+                convertedResult.success
+                  ? 'bg-green-100 dark:bg-green-900/30 border border-green-300 dark:border-green-700'
+                  : 'bg-red-100 dark:bg-red-900/30 border border-red-300 dark:border-red-700'
+              }`}>
+                {convertedResult.success ? (
+                  <div className="space-y-1">
+                    <p className="font-medium text-green-800 dark:text-green-300">
+                      ✅ 변환 결과: <code className="bg-green-200 dark:bg-green-800 px-1 rounded">{convertedResult.expression}</code>
+                    </p>
+                    <p className="text-green-700 dark:text-green-400 text-xs">
+                      {convertedResult.explanation}
+                    </p>
+                    {convertedResult.suggestions && convertedResult.suggestions.length > 0 && (
+                      <p className="text-green-600 dark:text-green-500 text-xs">
+                        💡 관련 수식: {convertedResult.suggestions.join(', ')}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-red-700 dark:text-red-400">
+                    ❌ {convertedResult.explanation}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* ✅ 그래프 컨테이너 (항상 렌더링) */}
         <div
@@ -289,6 +447,112 @@ export default function GraphView({
             position: 'relative'
           }}
         />
+
+        {/* ✅ v1.0.39: AI 그래프 분석 결과 */}
+        {showAnalysis && (
+          <div className="p-4 bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 border border-purple-200 dark:border-purple-700 rounded-lg">
+            <div className="flex items-center justify-between mb-3">
+              <h4 className="font-bold text-purple-800 dark:text-purple-300 flex items-center gap-2">
+                🤖 AI 그래프 분석
+              </h4>
+              <button
+                onClick={() => setShowAnalysis(false)}
+                className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+              >
+                ✕
+              </button>
+            </div>
+            {isAnalyzing ? (
+              <div className="flex items-center justify-center py-8">
+                <div className="animate-pulse text-purple-600 dark:text-purple-400">
+                  🔄 그래프 특성 분석 중...
+                </div>
+              </div>
+            ) : graphAnalysis?.success ? (
+              <div className="space-y-3 text-sm">
+                {/* 함수 유형 */}
+                <div className="flex items-start gap-2">
+                  <span className="font-medium text-purple-700 dark:text-purple-300 min-w-[80px]">📌 함수 유형:</span>
+                  <span className="text-gray-800 dark:text-gray-200">{graphAnalysis.characteristics.type}</span>
+                </div>
+                {/* 정의역/치역 */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <span className="font-medium text-purple-700 dark:text-purple-300">📐 정의역:</span>
+                    <p className="text-gray-700 dark:text-gray-300 text-xs mt-1">{graphAnalysis.characteristics.domain}</p>
+                  </div>
+                  <div>
+                    <span className="font-medium text-purple-700 dark:text-purple-300">📏 치역:</span>
+                    <p className="text-gray-700 dark:text-gray-300 text-xs mt-1">{graphAnalysis.characteristics.range}</p>
+                  </div>
+                </div>
+                {/* 절편 */}
+                {graphAnalysis.characteristics.intercepts.length > 0 && (
+                  <div>
+                    <span className="font-medium text-purple-700 dark:text-purple-300">📍 절편:</span>
+                    <ul className="text-gray-700 dark:text-gray-300 text-xs mt-1 ml-4 list-disc">
+                      {graphAnalysis.characteristics.intercepts.map((i, idx) => (
+                        <li key={idx}>{i}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {/* 극값 */}
+                {graphAnalysis.characteristics.extrema.length > 0 && (
+                  <div>
+                    <span className="font-medium text-purple-700 dark:text-purple-300">⛰️ 극값:</span>
+                    <ul className="text-gray-700 dark:text-gray-300 text-xs mt-1 ml-4 list-disc">
+                      {graphAnalysis.characteristics.extrema.map((e, idx) => (
+                        <li key={idx}>{e}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {/* 점근선 */}
+                {graphAnalysis.characteristics.asymptotes.length > 0 && (
+                  <div>
+                    <span className="font-medium text-purple-700 dark:text-purple-300">📉 점근선:</span>
+                    <ul className="text-gray-700 dark:text-gray-300 text-xs mt-1 ml-4 list-disc">
+                      {graphAnalysis.characteristics.asymptotes.map((a, idx) => (
+                        <li key={idx}>{a}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {/* 대칭성 */}
+                {graphAnalysis.characteristics.symmetry && (
+                  <div className="flex items-start gap-2">
+                    <span className="font-medium text-purple-700 dark:text-purple-300 min-w-[80px]">🔄 대칭성:</span>
+                    <span className="text-gray-700 dark:text-gray-300">{graphAnalysis.characteristics.symmetry}</span>
+                  </div>
+                )}
+                {/* 증감 */}
+                {graphAnalysis.characteristics.behavior && (
+                  <div>
+                    <span className="font-medium text-purple-700 dark:text-purple-300">📈 증감:</span>
+                    <p className="text-gray-700 dark:text-gray-300 text-xs mt-1">{graphAnalysis.characteristics.behavior}</p>
+                  </div>
+                )}
+                {/* 종합 설명 */}
+                <div className="mt-3 p-3 bg-white dark:bg-gray-800 rounded-lg">
+                  <p className="text-gray-800 dark:text-gray-200">{graphAnalysis.explanation}</p>
+                </div>
+                {/* 학습 팁 */}
+                {graphAnalysis.tips && graphAnalysis.tips.length > 0 && (
+                  <div className="p-2 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-700 rounded-lg">
+                    <p className="text-yellow-800 dark:text-yellow-300 text-xs">
+                      💡 {graphAnalysis.tips.join(' ')}
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-red-600 dark:text-red-400 text-sm">
+                ❌ 그래프 분석에 실패했습니다.
+              </p>
+            )}
+          </div>
+        )}
 
         {/* 에러 메시지 */}
         {error && (
@@ -312,6 +576,9 @@ export default function GraphView({
           <p>📌 파란선: f({variable}) 그래프</p>
           {mode === 'solve' && result?.solutions?.length > 0 && (
             <p>🎯 점: 방정식의 해</p>
+          )}
+          {aiAvailable && (
+            <p>🤖 AI 분석: 그래프 특성을 자동으로 분석합니다</p>
           )}
         </div>
       </div>

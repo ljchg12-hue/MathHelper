@@ -35,14 +35,15 @@ import {
 } from '../data/problemTemplates'
 import {
   generateAIProblem,
-  checkOllamaStatus,
+  checkAIStatus,
 } from '../services/aiProblemGenerator'
 
 type ProblemSource = 'all' | 'bank' | 'dynamic' | 'ai'
 
-interface OllamaStatus {
-  connected: boolean
-  hasModel: boolean
+interface AIStatus {
+  available: boolean
+  provider: 'glm' | 'ollama' | 'auto'
+  message: string
   checking: boolean
 }
 
@@ -59,36 +60,38 @@ export default function ProblemGeneratorV2() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   // AI 관련 상태
-  const [ollamaStatus, setOllamaStatus] = useState<OllamaStatus>({
-    connected: false,
-    hasModel: false,
+  const [aiStatus, setAIStatus] = useState<AIStatus>({
+    available: false,
+    provider: 'auto',
+    message: '',
     checking: true,
   })
   const [isGenerating, setIsGenerating] = useState(false)
 
-  // Ollama 상태 확인 (컴포넌트 마운트 시)
+  // AI 상태 확인 (컴포넌트 마운트 시만 - 인터벌 제거로 429 방지)
   useEffect(() => {
-    const checkOllama = async () => {
-      setOllamaStatus(prev => ({ ...prev, checking: true }))
+    const checkAI = async () => {
+      setAIStatus(prev => ({ ...prev, checking: true }))
       try {
-        const status = await checkOllamaStatus()
-        setOllamaStatus({
-          connected: status.connected,
-          hasModel: status.hasModel,
+        const status = await checkAIStatus()
+        setAIStatus({
+          available: status.available,
+          provider: status.provider,
+          message: status.message,
           checking: false,
         })
       } catch {
-        setOllamaStatus({
-          connected: false,
-          hasModel: false,
+        setAIStatus({
+          available: false,
+          provider: 'auto',
+          message: 'AI 상태 확인 실패',
           checking: false,
         })
       }
     }
-    checkOllama()
-    // 30초마다 상태 재확인
-    const interval = setInterval(checkOllama, 30000)
-    return () => clearInterval(interval)
+    checkAI()
+    // 인터벌 제거: 429 에러 방지를 위해 자동 상태 체크 비활성화
+    // 사용자가 AI 문제 생성 시도 시 상태 확인됨
   }, [])
 
   // 학년 그룹별 학년 목록
@@ -198,7 +201,7 @@ export default function ProblemGeneratorV2() {
 
   // AI 문제 생성
   const generateFromAI = useCallback(async (): Promise<GeneratedProblem | null> => {
-    if (!ollamaStatus.connected || !ollamaStatus.hasModel) {
+    if (!aiStatus.available) {
       return null
     }
 
@@ -213,7 +216,7 @@ export default function ProblemGeneratorV2() {
       console.error('AI 문제 생성 오류:', error)
       return null
     }
-  }, [ollamaStatus, category, grade, difficulty, availableCategories])
+  }, [aiStatus, category, grade, difficulty, availableCategories])
 
   // 문제 생성
   const handleGenerate = useCallback(async () => {
@@ -225,12 +228,8 @@ export default function ProblemGeneratorV2() {
 
     // AI 생성
     if (source === 'ai') {
-      if (!ollamaStatus.connected) {
-        setErrorMsg('Ollama 서버에 연결되지 않았습니다. Ollama가 실행 중인지 확인하세요.')
-        return
-      }
-      if (!ollamaStatus.hasModel) {
-        setErrorMsg('qwen2.5-math 모델이 설치되지 않았습니다. "ollama pull qwen2.5-math:7b" 명령어로 설치하세요.')
+      if (!aiStatus.available) {
+        setErrorMsg('AI 서비스에 연결할 수 없습니다. 설정에서 GLM API 키를 확인하거나 Ollama가 실행 중인지 확인하세요.')
         return
       }
 
@@ -272,7 +271,7 @@ export default function ProblemGeneratorV2() {
     } else {
       setErrorMsg('문제를 생성할 수 없습니다. 다른 조건을 선택해 보세요.')
     }
-  }, [source, ollamaStatus, generateFromAI, generateFromBank, generateDynamic, generateLegacy])
+  }, [source, aiStatus, generateFromAI, generateFromBank, generateDynamic, generateLegacy])
 
   // 난이도 색상
   const getDifficultyColor = (diff: Difficulty) => {
@@ -412,18 +411,18 @@ export default function ProblemGeneratorV2() {
               { id: 'all' as ProblemSource, name: '전체', desc: '모든 유형 혼합', icon: '🎯' },
               { id: 'bank' as ProblemSource, name: '문장제', desc: '실생활 문제', icon: '📖' },
               { id: 'dynamic' as ProblemSource, name: '응용', desc: '다양한 상황', icon: '✨' },
-              { id: 'ai' as ProblemSource, name: 'AI 생성', desc: 'Ollama AI가 생성', icon: '🤖' },
+              { id: 'ai' as ProblemSource, name: 'AI 생성', desc: 'AI가 문제 생성', icon: '🤖' },
             ].map(s => (
               <button
                 key={s.id}
                 onClick={() => setSource(s.id)}
-                disabled={s.id === 'ai' && !ollamaStatus.connected}
+                disabled={s.id === 'ai' && !aiStatus.available}
                 className={`px-4 py-2 rounded-lg font-medium transition-all ${
                   source === s.id
                     ? s.id === 'ai'
                       ? 'bg-gradient-to-r from-cyan-500 to-blue-500 text-white shadow-md'
                       : 'bg-teal-600 text-white shadow-md'
-                    : s.id === 'ai' && !ollamaStatus.connected
+                    : s.id === 'ai' && !aiStatus.available
                     ? 'bg-gray-200 dark:bg-gray-800 text-gray-400 dark:text-gray-500 cursor-not-allowed'
                     : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600'
                 }`}
@@ -434,34 +433,31 @@ export default function ProblemGeneratorV2() {
             ))}
           </div>
 
-          {/* Ollama 상태 표시 */}
+          {/* AI 상태 표시 */}
           <div className="mt-2 flex items-center gap-2 text-sm">
             <span className={`w-2 h-2 rounded-full ${
-              ollamaStatus.checking
+              aiStatus.checking
                 ? 'bg-yellow-400 animate-pulse'
-                : ollamaStatus.connected && ollamaStatus.hasModel
+                : aiStatus.available
                 ? 'bg-green-500'
-                : ollamaStatus.connected
-                ? 'bg-yellow-500'
                 : 'bg-red-500'
             }`} />
             <span className="text-gray-500 dark:text-gray-400">
-              {ollamaStatus.checking
-                ? 'Ollama 확인 중...'
-                : ollamaStatus.connected && ollamaStatus.hasModel
-                ? 'AI 준비됨 (qwen2.5-math)'
-                : ollamaStatus.connected
-                ? 'Ollama 연결됨 (모델 필요)'
-                : 'Ollama 미연결'}
+              {aiStatus.checking
+                ? 'AI 상태 확인 중...'
+                : aiStatus.available
+                ? `AI 준비됨 (${aiStatus.provider === 'glm' ? 'GLM API' : 'Ollama'})`
+                : aiStatus.message || 'AI 미연결'}
             </span>
-            {!ollamaStatus.connected && !ollamaStatus.checking && (
+            {!aiStatus.available && !aiStatus.checking && (
               <button
                 onClick={() => {
-                  setOllamaStatus(prev => ({ ...prev, checking: true }))
-                  checkOllamaStatus().then(status => {
-                    setOllamaStatus({
-                      connected: status.connected,
-                      hasModel: status.hasModel,
+                  setAIStatus(prev => ({ ...prev, checking: true }))
+                  checkAIStatus().then(status => {
+                    setAIStatus({
+                      available: status.available,
+                      provider: status.provider,
+                      message: status.message,
                       checking: false,
                     })
                   })

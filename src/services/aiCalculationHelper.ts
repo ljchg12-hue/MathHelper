@@ -1,7 +1,6 @@
 /**
- * AI 계산 도우미 서비스
- * Ollama + 한국어 지원 모델을 사용한 수학 계산 지원
- * (exaone3.5, qwen2.5 등 한국어 지원 모델 권장)
+ * AI 계산 도우미 서비스 v2.0
+ * 통합 AI 서비스 사용 (GLM API 메인, Ollama 폴백)
  *
  * 기능:
  * 1. 풀이 설명 - 계산 결과에 단계별 풀이 과정 설명
@@ -9,7 +8,7 @@
  * 3. 오류 도움 - 계산 실패 시 원인 분석 및 해결 방법 제시
  */
 
-import { ollamaService } from './ollamaService'
+import { unifiedAIService } from './unifiedAIService'
 
 export interface AIExplanation {
   success: boolean
@@ -89,12 +88,12 @@ ${variable ? `- 변수: ${variable}` : ''}
 지금 바로 설명해주세요.`
 
   try {
-    const response = await ollamaService.generate(prompt, {
+    const result = await unifiedAIService.generate(prompt, {
       temperature: 0.7,
       maxTokens: 1500,
     })
 
-    return parseExplanationResponse(response)
+    return parseExplanationResponse(result.text)
   } catch (error) {
     console.error('AI 풀이 설명 실패:', error)
     return {
@@ -157,12 +156,12 @@ high
 지금 문제를 분석해주세요.`
 
   try {
-    const response = await ollamaService.generate(prompt, {
+    const result = await unifiedAIService.generate(prompt, {
       temperature: 0.5,
       maxTokens: 1000,
     })
 
-    return parseParsedExpressionResponse(response)
+    return parseParsedExpressionResponse(result.text)
   } catch (error) {
     console.error('문장제 해석 실패:', error)
     return {
@@ -217,12 +216,12 @@ ${variable ? `- 변수: ${variable}` : ''}
 지금 분석해주세요.`
 
   try {
-    const response = await ollamaService.generate(prompt, {
+    const result = await unifiedAIService.generate(prompt, {
       temperature: 0.6,
       maxTokens: 1000,
     })
 
-    return parseErrorAnalysisResponse(response, input)
+    return parseErrorAnalysisResponse(result.text, input)
   } catch (error) {
     console.error('오류 분석 실패:', error)
     return {
@@ -400,39 +399,38 @@ function parseSteps(stepsText: string): string[] {
 export async function checkAIHelperStatus(): Promise<{
   available: boolean
   message: string
+  provider?: string
 }> {
   try {
-    const connected = await ollamaService.checkStatus()
-    if (!connected) {
+    const status = await unifiedAIService.checkStatus()
+
+    if (!status.isOnline) {
       return {
         available: false,
-        message: 'Ollama 서버에 연결할 수 없습니다.',
+        message: 'AI 서비스에 연결할 수 없습니다.',
       }
     }
 
-    const models = await ollamaService.getModels()
-    // 한국어 지원 모델 또는 수학 모델 확인 (대소문자 무시)
-    const koreanPatterns = ['exaone', 'qwen2.5', 'gemma2', 'llama3']
-    const mathPatterns = ['qwen2-math', 'qwen2.5-math']
-
-    const hasKoreanModel = models.some(m => koreanPatterns.some(kp => m.toLowerCase().includes(kp.toLowerCase())))
-    const hasMathModel = models.some(m => mathPatterns.some(mp => m.toLowerCase().includes(mp.toLowerCase())))
-
-    if (!hasKoreanModel && !hasMathModel) {
+    // GLM API 우선, Ollama 폴백
+    if (status.glm.available) {
       return {
-        available: false,
-        message: '호환 모델이 설치되지 않았습니다. (exaone3.5, qwen2.5 권장)',
+        available: true,
+        message: 'GLM API 연결됨',
+        provider: 'glm',
       }
     }
 
-    // 한국어 모델 자동 선택
-    if (hasKoreanModel) {
-      await ollamaService.selectKoreanFriendlyModel()
+    if (status.ollama.available) {
+      return {
+        available: true,
+        message: `Ollama 연결됨 (${status.ollama.model})`,
+        provider: 'ollama',
+      }
     }
 
     return {
-      available: true,
-      message: 'AI 도우미 사용 가능',
+      available: false,
+      message: 'AI 서비스 사용 불가',
     }
   } catch {
     return {

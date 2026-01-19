@@ -191,7 +191,7 @@ export default function UniversalCalculator({ initialInput, onInputUsed, forceMo
     setFavorites(savedFavorites)
   }, [])
 
-  // ✅ v1.0.38: AI 도우미 상태 확인
+  // ✅ v1.0.38: AI 도우미 상태 확인 (인터벌 제거로 429 방지)
   useEffect(() => {
     const checkAI = async () => {
       setAiHelperChecking(true)
@@ -205,9 +205,8 @@ export default function UniversalCalculator({ initialInput, onInputUsed, forceMo
       }
     }
     checkAI()
-    // 30초마다 상태 재확인
-    const interval = setInterval(checkAI, 30000)
-    return () => clearInterval(interval)
+    // 인터벌 제거: 429 에러 방지를 위해 자동 상태 체크 비활성화
+    // 사용자가 AI 기능 사용 시 상태 확인됨
   }, [])
 
   // ✅ 공식 라이브러리에서 공식 입력 받기

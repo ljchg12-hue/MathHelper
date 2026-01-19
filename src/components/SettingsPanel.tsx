@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import Card from './Card'
 import ConfirmDialog from './ConfirmDialog'
+import AISettingsPanel from './AISettingsPanel'
 import { getItem, setItem, removeItem } from '../utils/safeStorage'
 
 type Theme = 'light' | 'dark' | 'auto'
@@ -99,6 +100,7 @@ export default function SettingsPanel() {
   }
 
   return (
+    <>
     <Card>
       <div className="space-y-6">
         <div>
@@ -281,5 +283,11 @@ export default function SettingsPanel() {
         variant="danger"
       />
     </Card>
+
+    {/* AI 설정 패널 */}
+    <div className="mt-6">
+      <AISettingsPanel />
+    </div>
+    </>
   )
 }

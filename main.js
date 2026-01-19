@@ -88,7 +88,7 @@ app.whenReady().then(() => {
             "script-src 'self' 'unsafe-inline' 'unsafe-eval'; " +
             "style-src 'self' 'unsafe-inline'; " +
             "img-src 'self' data:; " +
-            "connect-src 'self' http://localhost:11434 http://127.0.0.1:11434; " +
+            "connect-src 'self' http://localhost:11434 http://127.0.0.1:11434 https://api.z.ai; " +
             "font-src 'self'; " +
             "object-src 'none'; " +
             "base-uri 'self'; " +
